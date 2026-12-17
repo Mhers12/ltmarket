@@ -5,8 +5,8 @@
   "zh": "DSH 插件商店 · 精选"
  },
  "description": {
-  "en": "A curated store snapshot of popular community plugins for DeepSeek Harness. Search, filter, and install with one click.",
-  "zh": "精选的社区插件快照，支持搜索、按分类筛选和一键安装。"
+  "en": "A curated store snapshot of 43 plugins (including 3 first-party ones) for DeepSeek Harness. Search, filter, and install with one click.",
+  "zh": "精选的社区插件快照（43 个，含 3 个作者自写插件），支持搜索、按分类筛选和一键安装。"
  },
  "metadata": {
   "categories": {
@@ -160,7 +160,7 @@
  },
  "plugins": [
   {
-   "name": "@mhers12/dsh-browser-agent",
+   "name": "@tmhers/dsh-browser-agent",
    "title": {
     "en": "DSH Browser Agent",
     "zh": "DSH 浏览器"
@@ -185,14 +185,13 @@
      "version": "0.9.3",
      "publishTimestamp": 1797488039,
      "source": {
-      "type": "tarball",
-      "url": "https://raw.githubusercontent.com/Mhers12/ltmarket/main/plugins/mhers12-dsh-browser-agent-0.9.3.tgz"
+      "type": "npm"
      }
     }
    ]
   },
   {
-   "name": "@local/dsh-yunxiao",
+   "name": "@tmhers/dsh-yunxiao",
    "title": {
     "en": "Yunxiao MCP",
     "zh": "云效 MCP"
@@ -217,8 +216,38 @@
      "version": "1.0.0",
      "publishTimestamp": 1797488039,
      "source": {
-      "type": "tarball",
-      "url": "https://raw.githubusercontent.com/Mhers12/ltmarket/main/plugins/local-dsh-yunxiao-1.0.0.tgz"
+      "type": "npm"
+     }
+    }
+   ]
+  },
+  {
+   "name": "@tmhers/dsh-gold-ticker",
+   "title": {
+    "en": "Gold Price Ticker",
+    "zh": "金价查询"
+   },
+   "description": {
+    "en": "Show international spot gold (CNY per gram) in the conversation header. Click to refresh; auto-refresh every 30 seconds while the page is visible.",
+    "zh": "在 DSH 主对话顶部查看国际现货黄金（人民币/克）。点击报价可手动刷新，页面可见时每 30 秒自动查询；行情超过 2 分钟会显示「延迟」。"
+   },
+   "author": "Mhers12",
+   "metadata": {
+    "category": "mine",
+    "keywords": [
+     "gold",
+     "金价",
+     "ticker"
+    ],
+    "labels": [],
+    "sortKeys": {}
+   },
+   "versions": [
+    {
+     "version": "1.0.0",
+     "publishTimestamp": 1797490927,
+     "source": {
+      "type": "npm"
      }
     }
    ]

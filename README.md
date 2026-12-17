@@ -1,6 +1,6 @@
 # ltmarket
 
-**ltmarket** 是 DeepSeek Harness（DSH）的一个插件商店：在「插件」页新增一个 **ltmarket** 标签页，浏览、搜索、分类筛选插件，并一键调起 DSH 自带的安装对话框。
+**ltmarket** 是 DeepSeek Harness（DSH）的一个插件商店：在「插件」页新增一个 **ltmarket** 标签页，浏览、搜索、分类筛选插件，并一键调起 DSH 自带的安装对话框。兼容 DSH **0.2** 与 **0.3**。
 
 ## 安装
 
@@ -22,9 +22,10 @@ dsh plugin --profile desktop add github:Mhers12/ltmarket
 ## 功能
 
 - **ltmarket 标签页**（`plugins.tab` 槽位）：「已安装」「发现」之后的第三个标签。
-- **内置目录**：42 个条目 —— 40 个按下载热度精选的社区插件（`dsh-plugin-catalog` 2026-12-16 快照），加上 **2 个自己的插件**：
-  - **DSH 浏览器**（`@mhers12/dsh-browser-agent`）
-  - **云效 MCP**（`@local/dsh-yunxiao`）
+- **内置目录**：43 个条目 —— 40 个按下载热度精选的社区插件（`dsh-plugin-catalog` 2026-12-16 快照），加上 **3 个自写插件**（都从 npm 安装）：
+  - **DSH 浏览器**（`@tmhers/dsh-browser-agent`）
+  - **云效 MCP**（`@tmhers/dsh-yunxiao`）
+  - **金价查询**（`@tmhers/dsh-gold-ticker`）
 - **已安装状态区分**：
   - 卡片右上角有绿色「已安装」徽章；底部按钮变成「查看」（跳到已安装详情页）而不是「安装」；
   - 顶部有分段筛选：**全部 / 已安装 / 未安装**，并带各自数量；
@@ -39,7 +40,7 @@ dsh plugin --profile desktop add github:Mhers12/ltmarket
 | Host | [index.js](./index.js) | `connection.fetch.register('/api/ltmarket/catalog')` 提供目录 JSON |
 | Client | [client.js](./client.js) | 注册 `plugins.tab`（id `ltmarket`，order 30），渲染商店 UI |
 | 数据 | [catalog.json](./catalog.json) | 目录（DSH market index format 1 + 少量扩展） |
-| 自有插件包 | [plugins/](./plugins) | `@mhers12/dsh-browser-agent` 与 `@local/dsh-yunxiao` 的 tarball |
+| 自写插件 | npm `@tmhers/dsh-*` | `@tmhers/dsh-browser-agent`、`@tmhers/dsh-yunxiao`、`@tmhers/dsh-gold-ticker` |
 
 ### 目录格式
 
@@ -52,10 +53,13 @@ dsh plugin --profile desktop add github:Mhers12/ltmarket
 | `tarball`（ltmarket 扩展） | `url`（https `.tgz`） | 原样 URL |
 | `path`（ltmarket 扩展，仅本机） | `path`（绝对路径） | 原路径 |
 
-自己的两个插件用 `tarball` 来源，直链指向本仓库 `plugins/` 下的 tgz：
+43 个条目现在全部使用 `npm` 来源（`tarball` / `path` 仍是兼容支持的扩展来源，便于以后放本地或直链包）。
 
-- `plugins/mhers12-dsh-browser-agent-0.9.3.tgz`
-- `plugins/local-dsh-yunxiao-1.0.0.tgz`
+## 兼容 DSH 0.2 与 0.3
+
+- `listBundles` 的 client api 在 0.3 是 0 个参数、0.2 是 1 个参数（options）：ltmarket 先按 0.3 无参调用，遇到参数个数错误再按 0.2 的签名重试。
+- `engines.dsh` 同时接受 0.2.x 与 0.3.x 的 prerelease：`>=0.2.0-rc.2 || >=0.2.1-rc.2 || >=0.2.2-rc.1 || >=0.3.0-rc.2`。
+- 插件管理器事件 `plugin-manager/changed` 的订阅做了异常兜底：旧版没有该事件时会退化为手动刷新。
 
 ## 改目录 / 加插件
 
@@ -64,7 +68,7 @@ dsh plugin --profile desktop add github:Mhers12/ltmarket
 - 新分类要先在 `metadata.categories` 里声明：`{ "id": { "title": { "en": "…", "zh": "…" } } }`；
 - 每个插件需要 `name`、`versions[]`（`version`、`publishTimestamp`（Unix 秒）、`source`）；
 - `title` / `description` 用 `{ en, zh }`（中英双语）；
-- 想上架自己的插件：把 `.tgz` 放进 `plugins/`，在 `plugins[]` 里加一条 `tarball` 来源的条目（`publishTimestamp` 用打包时间）。
+- 想上架自己的插件：把包发到 npm 后，在 `plugins[]` 加一条 `npm` 来源条目（`publishTimestamp` 用发布时间）；直链包也可以用 `tarball` 来源。
 
 ## 来源与许可
 

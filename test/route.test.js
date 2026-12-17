@@ -21,6 +21,6 @@ test('Host 注册 /api/ltmarket/catalog 并返回完整目录', async () => {
   const body = await response.json();
   assert.equal(body.ok, true);
   assert.equal(body.catalog.format, 1);
-  assert.equal(body.catalog.plugins.length, 42);
+  assert.equal(body.catalog.plugins.length, 43);
   assert.equal(disposed, false);
 });

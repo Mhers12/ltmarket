@@ -191,6 +191,21 @@ window.__ModuleLoader__.load({
           return body.catalog;
         }
 
+        /**
+         * listBundles 的客户端参数个数随 DSH 版本不同：
+         * 0.3 的 client api 按 0 个参数校验，0.2 的同一端点要一个 options 对象。
+         * 先按 0.3 调用，遇到参数个数错误再按 0.2 的签名重试。
+         */
+        async function listBundlesCompat() {
+          try {
+            return await ctx.remote.pluginManager.listBundles();
+          } catch (error) {
+            const message = String(error && error.message ? error.message : error);
+            if (!/expected \d+ (?:business )?argument\(s\)/.test(message)) throw error;
+            return await ctx.remote.pluginManager.listBundles({});
+          }
+        }
+
         function StoreTab(props) {
           React.useSyncExternalStore(watchLocale, getLocale);
           const activeLocale = ctx.locale.getSnapshot().active;
@@ -229,7 +244,7 @@ window.__ModuleLoader__.load({
 
           const refreshInstalled = React.useCallback(async () => {
             try {
-              const answer = await ctx.remote.pluginManager.listBundles({});
+              const answer = await listBundlesCompat();
               if (answer.ok) {
                 const map = new Map();
                 for (const bundle of answer.value) map.set(bundle.name, bundle);
@@ -245,7 +260,10 @@ window.__ModuleLoader__.load({
 
           React.useEffect(() => {
             refreshInstalled();
-            const off = ctx.remote.$on('plugin-manager/changed', () => { refreshInstalled(); });
+            let off;
+            try {
+              off = ctx.remote.$on('plugin-manager/changed', () => { refreshInstalled(); });
+            } catch { /* 旧版本没有该事件时退化为手动刷新 */ }
             return typeof off === 'function' ? off : undefined;
           }, [refreshInstalled]);
 

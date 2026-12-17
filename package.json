@@ -1,9 +1,9 @@
 {
   "name": "ltmarket",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "type": "module",
   "main": "./index.js",
-  "description": "ltmarket —— DSH 的插件商店：在「插件」页加一个商店标签，内置精选插件目录，支持搜索、分类筛选、安装状态区分与一键安装。",
+  "description": "ltmarket —— DSH 的插件商店：在「插件」页加一个商店标签，内置 43 个精选插件（含 3 个 @tmhers 自写插件），支持搜索、分类筛选、已安装状态区分与一键安装。兼容 DSH 0.2 与 0.3。",
   "exports": {
     ".": "./index.js",
     "./client": "./client.js",
@@ -20,7 +20,6 @@
     "locale/*.json",
     "icon.svg",
     "README.md",
-    "plugins",
     "LICENSE"
   ],
   "scripts": {
@@ -56,5 +55,8 @@
   "publishConfig": {
     "access": "public",
     "registry": "https://registry.npmjs.org"
+  },
+  "engines": {
+    "dsh": ">=0.2.0-rc.2 || >=0.2.1-rc.2 || >=0.2.2-rc.1 || >=0.3.0-rc.2"
   }
 }
