@@ -46,6 +46,10 @@ window.__ModuleLoader__.load({
         byAuthor: '作者 {author}',
         version: 'v{version}',
         installedVersion: '已安装 v{version}',
+        updateTo: '更新到 v{version}',
+        updating: '更新中…',
+        updateError: '更新失败：{message}',
+        updateDone: '已更新「{name}」到 v{version}',
         sourceNote: '目录快照：dsh-plugin-catalog 2026-12-16 · {total} 个精选条目',
         installHint: '安装会打开 DSH 的安装对话框，确认后才会开始。',
       },
@@ -80,6 +84,10 @@ window.__ModuleLoader__.load({
         byAuthor: 'by {author}',
         version: 'v{version}',
         installedVersion: 'Installed v{version}',
+        updateTo: 'Update to v{version}',
+        updating: 'Updating…',
+        updateError: 'Update failed: {message}',
+        updateDone: 'Updated {name} to v{version}',
         sourceNote: 'Catalog snapshot: dsh-plugin-catalog 2026-12-16 · {total} curated entries',
         installHint: 'Installing opens the DSH install dialog; nothing happens until you confirm.',
       },
@@ -108,6 +116,7 @@ window.__ModuleLoader__.load({
       .dshs-tags { display: flex; flex-wrap: wrap; gap: 5px; }
       .dshs-tag { display: inline-flex; align-items: center; padding: 1px 7px; border-radius: 999px; font-size: 11px; line-height: 18px; background: var(--dsw-alias-bg-module-platform, #f4f5f7); color: var(--dsw-alias-label-secondary, #5c6570); }
       .dshs-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: auto; padding-top: 2px; }
+      .dshs-actions { display: flex; align-items: center; gap: 6px; }
       .dshs-meta { font-size: 11.5px; color: var(--dsw-alias-label-tertiary, #8b93a1); min-width: 0; }
       .dshs-btn { font: inherit; font-size: 12px; height: 28px; padding: 0 12px; border-radius: 8px; cursor: pointer; border: .5px solid var(--dsw-alias-border-l3, #d9dde3); background: var(--dsw-alias-bg-layer-1, transparent); color: inherit; white-space: nowrap; }
       .dshs-btn:disabled { opacity: .5; cursor: default; }
@@ -191,19 +200,48 @@ window.__ModuleLoader__.load({
           return body.catalog;
         }
 
+        /** 从 client api 的参数个数错误里取出期望的参数个数。 */
+        function arityInfo(error) {
+          const match = /expected (\d+) (?:business )?argument\(s\), got (\d+)/.exec(String(error && error.message ? error.message : error));
+          return match ? { expected: Number(match[1]), got: Number(match[2]) } : undefined;
+        }
+
         /**
-         * listBundles 的客户端参数个数随 DSH 版本不同：
-         * 0.3 的 client api 按 0 个参数校验，0.2 的同一端点要一个 options 对象。
-         * 先按 0.3 调用，遇到参数个数错误再按 0.2 的签名重试。
+         * DSH 0.2 与 0.3 的 client api 对同一端点要求的参数个数不同（0.3 会少一个）。
+         * 按完整签名调用，遇到参数个数错误时按服务端提示调整参数重试。
          */
-        async function listBundlesCompat() {
-          try {
-            return await ctx.remote.pluginManager.listBundles();
-          } catch (error) {
-            const message = String(error && error.message ? error.message : error);
-            if (!/expected \d+ (?:business )?argument\(s\)/.test(message)) throw error;
-            return await ctx.remote.pluginManager.listBundles({});
+        async function callPluginManager(method, args) {
+          let attempt = args.slice();
+          let lastError;
+          for (let i = 0; i < 4; i++) {
+            try {
+              return await ctx.remote.pluginManager[method](...attempt);
+            } catch (error) {
+              const info = arityInfo(error);
+              if (!info || info.expected === attempt.length) throw error;
+              lastError = error;
+              attempt = attempt.slice(0, info.expected);
+            }
           }
+          throw lastError;
+        }
+
+        /** 简单比较 semver：a > b 返回 1，a < b 返回 -1，相等 0。 */
+        function compareVersions(a, b) {
+          const parse = (value) => {
+            const match = /^(\d+)\.(\d+)\.(\d+)(?:-([0-9A-Za-z.-]+))?/.exec(String(value || '').trim());
+            return match ? { numbers: [Number(match[1]), Number(match[2]), Number(match[3])], pre: match[4] || '' } : undefined;
+          };
+          const left = parse(a);
+          const right = parse(b);
+          if (!left || !right) return 0;
+          for (let i = 0; i < 3; i++) {
+            if (left.numbers[i] !== right.numbers[i]) return left.numbers[i] > right.numbers[i] ? 1 : -1;
+          }
+          if (left.pre === right.pre) return 0;
+          if (!left.pre) return 1;
+          if (!right.pre) return -1;
+          return left.pre > right.pre ? 1 : -1;
         }
 
         function StoreTab(props) {
@@ -221,6 +259,8 @@ window.__ModuleLoader__.load({
           const [statusFilter, setStatusFilter] = React.useState('all');
           const [installedError, setInstalledError] = React.useState('');
           const [installError, setInstallError] = React.useState('');
+          const [updatingName, setUpdatingName] = React.useState('');
+          const [updateMessage, setUpdateMessage] = React.useState('');
 
           React.useEffect(() => {
             let alive = true;
@@ -244,7 +284,7 @@ window.__ModuleLoader__.load({
 
           const refreshInstalled = React.useCallback(async () => {
             try {
-              const answer = await listBundlesCompat();
+              const answer = await callPluginManager('listBundles', [{}]);
               if (answer.ok) {
                 const map = new Map();
                 for (const bundle of answer.value) map.set(bundle.name, bundle);
@@ -324,6 +364,32 @@ window.__ModuleLoader__.load({
             }
           };
 
+          const handleUpdate = async (entry, latest) => {
+            if (!latest || updatingName) return;
+            setUpdateMessage('');
+            setUpdatingName(entry.name);
+            try {
+              // 先向 registry 查更新的版本（顺带拿到该用的 registry），失败就用目录里的版本
+              let targetVersion = latest.version;
+              let options = {};
+              try {
+                const listed = await callPluginManager('listVersions', [entry.name, {}]);
+                if (listed.ok && listed.value && listed.value.status === 'listed' && listed.value.versions.length > 0) {
+                  targetVersion = listed.value.versions[0].version;
+                  if (listed.value.registry) options = { registry: listed.value.registry };
+                }
+              } catch { /* 版本列表读不到时退回目录里的 latest */ }
+              const answer = await callPluginManager('updateBundle', [entry.name, targetVersion, options]);
+              if (!answer.ok) throw new Error(answer.error && answer.error.message ? answer.error.message : 'updateBundle failed');
+              await refreshInstalled();
+              setUpdateMessage(t('updateDone', { name: localized(entry.title, activeLocale) || entry.name, version: targetVersion }));
+            } catch (error) {
+              setUpdateMessage(t('updateError', { message: String(error && error.message ? error.message : error) }));
+            } finally {
+              setUpdatingName('');
+            }
+          };
+
           const total = catalog ? catalog.plugins.length : 0;
           const shown = filtered.length;
           const installedCount = catalog && installed
@@ -394,6 +460,8 @@ window.__ModuleLoader__.load({
 
             installError ? h('p', { className: 'dshs-notice', role: 'alert' }, installError) : null,
 
+            updateMessage ? h('p', { className: 'dshs-notice', role: 'status' }, updateMessage) : null,
+
             loading && !catalog ? h('p', { className: 'dshs-muted' }, t('loading')) : null,
 
             catalog && shown === 0
@@ -402,6 +470,8 @@ window.__ModuleLoader__.load({
                 const latest = entry.versions && entry.versions[0];
                 const bundle = installed ? installed.get(entry.name) : undefined;
                 const isInstalled = Boolean(bundle && bundle.installed === true);
+                const updateAvailable = isInstalled && latest && bundle && bundle.version
+                  && compareVersions(latest.version, bundle.version) > 0;
                 const displayTitle = localized(entry.title, activeLocale) || entry.name;
                 const description = localized(entry.description, activeLocale);
                 const author = entry.author || '';
@@ -427,10 +497,17 @@ window.__ModuleLoader__.load({
                       isInstalled ? ` · ${t('installedVersion', { version: (bundle && bundle.version) || (latest && latest.version) || '' })}` : '',
                     ),
                     isInstalled
-                      ? h('button', {
-                          type: 'button', className: 'dshs-btn dshs-btn-outline',
-                          onClick: () => props.openPackage(entry.name),
-                        }, t('open'))
+                      ? h('div', { className: 'dshs-actions' },
+                          updateAvailable ? h('button', {
+                            type: 'button', className: 'dshs-btn dshs-btn-primary',
+                            disabled: updatingName === entry.name,
+                            onClick: () => handleUpdate(entry, latest),
+                          }, updatingName === entry.name ? t('updating') : t('updateTo', { version: latest.version })) : null,
+                          h('button', {
+                            type: 'button', className: 'dshs-btn dshs-btn-outline',
+                            onClick: () => props.openPackage(entry.name),
+                          }, t('open')),
+                        )
                       : h('button', {
                           type: 'button', className: 'dshs-btn dshs-btn-primary',
                           onClick: () => handleInstall(entry),

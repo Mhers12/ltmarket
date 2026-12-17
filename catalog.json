@@ -5,8 +5,8 @@
   "zh": "DSH 插件商店 · 精选"
  },
  "description": {
-  "en": "A curated store snapshot of 43 plugins (including 3 first-party ones) for DeepSeek Harness. Search, filter, and install with one click.",
-  "zh": "精选的社区插件快照（43 个，含 3 个作者自写插件），支持搜索、按分类筛选和一键安装。"
+  "en": "A curated store snapshot of 44 plugins (including 4 first-party ones) for DeepSeek Harness. Search, filter, install and update with one click.",
+  "zh": "精选的社区插件快照（44 个，含 4 个作者自写插件），支持搜索、按分类筛选、一键安装和更新。"
  },
  "metadata": {
   "categories": {
@@ -246,6 +246,37 @@
     {
      "version": "1.0.0",
      "publishTimestamp": 1797490927,
+     "source": {
+      "type": "npm"
+     }
+    }
+   ]
+  },
+  {
+   "name": "ltmarket",
+   "title": {
+    "en": "ltmarket plugin store",
+    "zh": "ltmarket 插件商店"
+   },
+   "description": {
+    "en": "The ltmarket plugin store itself: browse, search and install DSH plugins.",
+    "zh": "ltmarket 商店本店：浏览、搜索、安装 DSH 插件。"
+   },
+   "author": "Mhers12",
+   "metadata": {
+    "category": "mine",
+    "keywords": [
+     "store",
+     "插件商店",
+     "ltmarket"
+    ],
+    "labels": [],
+    "sortKeys": {}
+   },
+   "versions": [
+    {
+     "version": "1.0.4",
+     "publishTimestamp": 1797492720,
      "source": {
       "type": "npm"
      }

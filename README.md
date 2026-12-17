@@ -18,16 +18,18 @@
 ## 功能
 
 - **ltmarket 标签页**（`plugins.tab` 槽位）：「已安装」「发现」之后的第三个标签。
-- **内置目录**：43 个条目 —— 40 个按下载热度精选的社区插件（`dsh-plugin-catalog` 2026-12-16 快照），加上 **3 个自写插件**（都从 npm 安装）：
+- **内置目录**：44 个条目 —— 40 个按下载热度精选的社区插件（`dsh-plugin-catalog` 2026-12-16 快照），加上 **4 个自写插件**（都从 npm 安装）：
   - **DSH 浏览器**（`@tmhers/dsh-browser-agent`）
   - **云效 MCP**（`@tmhers/dsh-yunxiao`）
   - **金价查询**（`@tmhers/dsh-gold-ticker`）
+  - **ltmarket 商店**（`ltmarket`，商店自己也收录在目录里）
 - **已安装状态区分**：
   - 卡片右上角有绿色「已安装」徽章；底部按钮变成「查看」（跳到已安装详情页）而不是「安装」；
   - 顶部有分段筛选：**全部 / 已安装 / 未安装**，并带各自数量；
   - 已安装状态来自 `remote.pluginManager.listBundles({})`，并订阅 `plugin-manager/changed` 自动刷新；读取失败时会显示原因并可重试。
 - **搜索 / 分类 / 排序**：按名称、描述、作者搜索；按分类筛选；排序（推荐=下载热度、名称、最新发布）。
 - **安装**：点「安装」→ 调 `plugins.tab` 的 owner prop `install({ spec, title, version })` → 打开 DSH 自带的安装确认/进度对话框（与「发现」页同一条链路）。
+- **更新**：已安装的插件若目录里的版本更新（`compareVersions(latest, installed) > 0`），卡片上会出现「**更新到 vX**」按钮 → 先 `pluginManager.listVersions` 确认版本和 registry → 再 `pluginManager.updateBundle(name, version, { registry })`，成功后刷新已安装状态。ltmarket 自己也在目录里，同样能升级。
 
 ## 架构
 
@@ -49,11 +51,11 @@
 | `tarball`（ltmarket 扩展） | `url`（https `.tgz`） | 原样 URL |
 | `path`（ltmarket 扩展，仅本机） | `path`（绝对路径） | 原路径 |
 
-43 个条目现在全部使用 `npm` 来源（`tarball` / `path` 仍是兼容支持的扩展来源，便于以后放本地或直链包）。
+44 个条目现在全部使用 `npm` 来源（`tarball` / `path` 仍是兼容支持的扩展来源，便于以后放本地或直链包）。
 
 ## 兼容 DSH 0.2 与 0.3
 
-- `listBundles` 的 client api 在 0.3 是 0 个参数、0.2 是 1 个参数（options）：ltmarket 先按 0.3 无参调用，遇到参数个数错误再按 0.2 的签名重试。
+- client api 的参数个数在 0.3 和 0.2 不一样（例如 `listBundles` 在 0.3 是 0 个参数、0.2 是 1 个 options）：ltmarket 把 `listBundles` / `listVersions` / `updateBundle` 都走同一个兼容层——先按完整签名调用，遇到 `expected N argument(s)` 就按提示减少参数重试。
 - `engines.dsh` 同时接受 0.2.x 与 0.3.x 的 prerelease：`>=0.2.0-rc.2 || >=0.2.1-rc.2 || >=0.2.2-rc.1 || >=0.3.0-rc.2`。
 - 插件管理器事件 `plugin-manager/changed` 的订阅做了异常兜底：旧版没有该事件时会退化为手动刷新。
 
@@ -74,5 +76,5 @@
 ## 已知限制
 
 - 目录是固定快照，不联网更新；刷新按钮只是重新读取本地目录。
-- 没有详情页、截图、收藏、版本列表、更新按钮、AI 搜索。
+- 没有详情页、截图、收藏、可点选的版本列表、AI 搜索。
 - 安装/冲突/卸载都交给 DSH 自己的插件管理；卸载请到「已安装」页。

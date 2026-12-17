@@ -9,7 +9,7 @@ test('目录是 format 1 结构，带标题与分类声明', () => {
   assert.equal(typeof catalog.title, 'object');
   assert.ok(typeof catalog.title.zh === 'string' && catalog.title.zh.length > 0);
   assert.ok(catalog.metadata && typeof catalog.metadata.categories === 'object');
-  assert.ok(Array.isArray(catalog.plugins) && catalog.plugins.length === 43);
+  assert.ok(Array.isArray(catalog.plugins) && catalog.plugins.length === 44);
 });
 
 test('插件名唯一，分类已声明，版本号与来源完整', () => {
@@ -30,9 +30,9 @@ test('插件名唯一，分类已声明，版本号与来源完整', () => {
   }
 });
 
-test('前三个是「我的插件」：DSH 浏览器、云效 MCP、金价查询，分类为 mine，来源是 npm', () => {
-  assert.deepEqual(catalog.plugins.slice(0, 3).map((p) => p.name), ['@tmhers/dsh-browser-agent', '@tmhers/dsh-yunxiao', '@tmhers/dsh-gold-ticker']);
-  for (const entry of catalog.plugins.slice(0, 3)) {
+test('前四个是「我的插件」：DSH 浏览器、云效 MCP、金价查询、ltmarket 商店，分类为 mine，来源是 npm', () => {
+  assert.deepEqual(catalog.plugins.slice(0, 4).map((p) => p.name), ['@tmhers/dsh-browser-agent', '@tmhers/dsh-yunxiao', '@tmhers/dsh-gold-ticker', 'ltmarket']);
+  for (const entry of catalog.plugins.slice(0, 4)) {
     assert.equal(entry.metadata.category, 'mine');
     assert.equal(entry.versions[0].source.type, 'npm');
   }
@@ -40,5 +40,5 @@ test('前三个是「我的插件」：DSH 浏览器、云效 MCP、金价查询
 });
 
 test('其余条目仍按下载热度降序（dsh-mobile-plugin、billion-context、dshmarket 排在其后）', () => {
-  assert.deepEqual(catalog.plugins.slice(3, 6).map((p) => p.name), ['dsh-mobile-plugin', 'billion-context', 'dshmarket']);
+  assert.deepEqual(catalog.plugins.slice(4, 7).map((p) => p.name), ['dsh-mobile-plugin', 'billion-context', 'dshmarket']);
 });
