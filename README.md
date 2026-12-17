@@ -59,6 +59,8 @@
 - `engines.dsh` 同时接受 0.2.x 与 0.3.x 的 prerelease：`>=0.2.0-rc.2 || >=0.2.1-rc.2 || >=0.2.2-rc.1 || >=0.3.0-rc.2`。
 - 插件管理器事件 `plugin-manager/changed` 的订阅做了异常兜底：旧版没有该事件时会退化为手动刷新。
 
+> ⚠️ 云效 MCP 依赖 Host 的 `mcpManager` 服务。这个服务最早出现在 **DSH 0.2.2-rc.2** 的 web-app 里；0.2.0/0.2.1 的 profile 没有它，装云效会停在 `pending (waiting for service: mcpManager)`。把 DSH 升到 0.2.2-rc.2+ 或 0.3 就能用。云效包的 `engines.dsh` 已收紧为 `>=0.2.2-rc.2 || >=0.3.0-rc.2`。
+
 ## 改目录 / 加插件
 
 直接编辑 [catalog.json](./catalog.json) 即可：
