@@ -11,11 +11,7 @@
   dsh plugin --profile desktop add ltmarket
   ```
 
-也可以从 GitHub 安装（GitHub 可达时）：
-
-```sh
-dsh plugin --profile desktop add github:Mhers12/ltmarket
-```
+> 请用 npm 安装。不要用旧的 `github:Mhers12/ltmarket` 地址——那样 profile 里记录的依赖来源会是 github，后续更新也会走 GitHub。
 
 安装后在左侧边栏打开 **插件**，顶部就有 **ltmarket** 标签页。
 
