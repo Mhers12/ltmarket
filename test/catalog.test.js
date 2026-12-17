@@ -42,3 +42,10 @@ test('前四个是「我的插件」：DSH 浏览器、云效 MCP、金价查询
 test('其余条目仍按下载热度降序（dsh-mobile-plugin、billion-context、dshmarket 排在其后）', () => {
   assert.deepEqual(catalog.plugins.slice(4, 7).map((p) => p.name), ['dsh-mobile-plugin', 'billion-context', 'dshmarket']);
 });
+
+test('ltmarket 自身目录条目的版本与 package.json 版本一致', () => {
+  const pkg = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
+  const self = catalog.plugins.find((p) => p.name === 'ltmarket');
+  assert.ok(self);
+  assert.equal(self.versions[0].version, pkg.version);
+});

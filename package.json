@@ -1,6 +1,6 @@
 {
   "name": "ltmarket",
-  "version": "1.0.5",
+  "version": "1.0.6",
   "type": "module",
   "main": "./index.js",
   "description": "ltmarket —— DSH 的插件商店：在「插件」页加一个商店标签，内置 44 个精选插件（含 4 个 @tmhers 自写插件），支持搜索、分类筛选、已安装状态区分、一键安装与更新。兼容 DSH 0.2 与 0.3。",
