@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Plugin store",
+    "description": "Adds a Store tab to the Plugins page: 40 curated community plugins with search and category filters, with Install opening DSH's own install dialog. The catalog is a frozen 2026-12-16 snapshot of dsh-plugin-catalog (CC0-1.0) served by a local Host route."
+  }
+}

@@ -1,0 +1,4 @@
+# 插件商店：Host 通过 connection.fetch 提供本地精选目录，Client 在「插件」页注册「商店」标签页。
+- insert:
+    - id: ltmarket
+      name: 'ltmarket'

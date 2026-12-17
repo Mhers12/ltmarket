@@ -1,0 +1,72 @@
+# ltmarket
+
+**ltmarket** 是 DeepSeek Harness（DSH）的一个插件商店：在「插件」页新增一个 **ltmarket** 标签页，浏览、搜索、分类筛选插件，并一键调起 DSH 自带的安装对话框。
+
+## 安装
+
+- 应用内：**插件 → 添加插件** → 输入 `github:Mhers12/ltmarket` → **安装** → **立即启用**。
+- 命令行（把 profile 换成你要安装的 profile，例如 `desktop`）：
+
+  ```sh
+  dsh plugin --profile desktop add github:Mhers12/ltmarket
+  ```
+
+安装后在左侧边栏打开 **插件**，顶部就有 **ltmarket** 标签页。
+
+## 功能
+
+- **ltmarket 标签页**（`plugins.tab` 槽位）：「已安装」「发现」之后的第三个标签。
+- **内置目录**：42 个条目 —— 40 个按下载热度精选的社区插件（`dsh-plugin-catalog` 2026-12-16 快照），加上 **2 个自己的插件**：
+  - **DSH 浏览器**（`@mhers12/dsh-browser-agent`）
+  - **云效 MCP**（`@local/dsh-yunxiao`）
+- **已安装状态区分**：
+  - 卡片右上角有绿色「已安装」徽章；底部按钮变成「查看」（跳到已安装详情页）而不是「安装」；
+  - 顶部有分段筛选：**全部 / 已安装 / 未安装**，并带各自数量；
+  - 已安装状态来自 `remote.pluginManager.listBundles({})`，并订阅 `plugin-manager/changed` 自动刷新；读取失败时会显示原因并可重试。
+- **搜索 / 分类 / 排序**：按名称、描述、作者搜索；按分类筛选；排序（推荐=下载热度、名称、最新发布）。
+- **安装**：点「安装」→ 调 `plugins.tab` 的 owner prop `install({ spec, title, version })` → 打开 DSH 自带的安装确认/进度对话框（与「发现」页同一条链路）。
+
+## 架构
+
+| 层 | 文件 | 作用 |
+|---|---|---|
+| Host | [index.js](./index.js) | `connection.fetch.register('/api/ltmarket/catalog')` 提供目录 JSON |
+| Client | [client.js](./client.js) | 注册 `plugins.tab`（id `ltmarket`，order 30），渲染商店 UI |
+| 数据 | [catalog.json](./catalog.json) | 目录（DSH market index format 1 + 少量扩展） |
+| 自有插件包 | [plugins/](./plugins) | `@mhers12/dsh-browser-agent` 与 `@local/dsh-yunxiao` 的 tarball |
+
+### 目录格式
+
+`catalog.json` 基于 DSH 的 **plugin market index format 1**（`format: 1`、`title`/`description`、`metadata.categories`、`plugins[].versions[]`）。每个版本的 `source`：
+
+| `source.type` | 字段 | 安装 spec |
+|---|---|---|
+| `npm` | （可带 `registry`） | `name@version` |
+| `git` | `url`、`commit`、可选 `path` | `git+url#commit&path:/...` |
+| `tarball`（ltmarket 扩展） | `url`（https `.tgz`） | 原样 URL |
+| `path`（ltmarket 扩展，仅本机） | `path`（绝对路径） | 原路径 |
+
+自己的两个插件用 `tarball` 来源，直链指向本仓库 `plugins/` 下的 tgz：
+
+- `plugins/mhers12-dsh-browser-agent-0.9.3.tgz`
+- `plugins/local-dsh-yunxiao-1.0.0.tgz`
+
+## 改目录 / 加插件
+
+直接编辑 [catalog.json](./catalog.json) 即可：
+
+- 新分类要先在 `metadata.categories` 里声明：`{ "id": { "title": { "en": "…", "zh": "…" } } }`；
+- 每个插件需要 `name`、`versions[]`（`version`、`publishTimestamp`（Unix 秒）、`source`）；
+- `title` / `description` 用 `{ en, zh }`（中英双语）；
+- 想上架自己的插件：把 `.tgz` 放进 `plugins/`，在 `plugins[]` 里加一条 `tarball` 来源的条目（`publishTimestamp` 用打包时间）。
+
+## 来源与许可
+
+- 那 40 个社区条目来自 [dsh-plugin-catalog](https://www.npmjs.com/package/dsh-plugin-catalog)（CC0-1.0，版本 `2026.1216.35893`），按下载热度取前 40 个有 npm 安装源的条目。
+- ltmarket 代码：MIT（见 [LICENSE](./LICENSE)）。
+
+## 已知限制
+
+- 目录是固定快照，不联网更新；刷新按钮只是重新读取本地目录。
+- 没有详情页、截图、收藏、版本列表、更新按钮、AI 搜索。
+- 安装/冲突/卸载都交给 DSH 自己的插件管理；卸载请到「已安装」页。
