@@ -13,6 +13,7 @@ export const inject = ['connection'];
 
 /** connection.fetch 路由（客户端以同源相对地址请求）。 */
 export const CATALOG_ROUTE = '/api/ltmarket/catalog';
+export const LATEST_ROUTE = '/api/ltmarket/latest';
 
 const CATALOG = JSON.parse(readFileSync(new URL('./catalog.json', import.meta.url), 'utf8'));
 
@@ -31,4 +32,44 @@ export function apply(ctx) {
     });
     return dispose;
   }, 'ltmarket: 提供内置插件目录');
+
+  ctx.effect(() => {
+    const dispose = ctx.connection.fetch.register({
+      path: LATEST_ROUTE,
+      methods: ['GET'],
+      requestBody: 'buffered',
+      async fetch(request) {
+        const url = new URL(request.url, 'http://127.0.0.1');
+        const name = url.searchParams.get('name') || '';
+        if (!CATALOG.plugins.some((entry) => entry.name === name)) {
+          return Response.json({ ok: false, error: 'unknown package' }, { status: 404 });
+        }
+        let lastError = 'no registry answered';
+        for (const registry of ['https://registry.npmjs.org', 'https://registry.npmmirror.com']) {
+          try {
+            const response = await fetch(`${registry}/${encodeURIComponent(name)}/latest`, {
+              headers: { accept: 'application/json' },
+              signal: AbortSignal.timeout(6000),
+            });
+            if (!response.ok) {
+              lastError = `HTTP ${response.status} from ${registry}`;
+              continue;
+            }
+            const body = await response.json();
+            if (body && typeof body.version === 'string') {
+              return Response.json(
+                { ok: true, version: body.version, registry },
+                { headers: { 'cache-control': 'no-store' } },
+              );
+            }
+            lastError = 'unexpected registry response';
+          } catch (error) {
+            lastError = String(error && error.message ? error.message : error);
+          }
+        }
+        return Response.json({ ok: false, error: lastError }, { status: 502 });
+      },
+    });
+    return dispose;
+  }, 'ltmarket: 查询目录包的最新 npm 版本');
 }

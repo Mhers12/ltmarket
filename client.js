@@ -13,6 +13,7 @@ window.__ModuleLoader__.load({
 
     const NS = 'ltmarket';
     const CATALOG_ROUTE = 'api/ltmarket/catalog';
+    const LATEST_ROUTE = 'api/ltmarket/latest';
 
     const dictionaries = {
       zh: {
@@ -200,6 +201,19 @@ window.__ModuleLoader__.load({
           return body.catalog;
         }
 
+        /** 通过 Host 的 npm 代理查一个目录包的最新版本（未安装也能查，用于「安装」取最新）。 */
+        async function loadLatestVersion(name) {
+          const transport = window.__DSH_TRANSPORT__;
+          const url = `${LATEST_ROUTE}?name=${encodeURIComponent(name)}`;
+          const response = transport && typeof transport.fetch === 'function'
+            ? await transport.fetch(url, { method: 'GET' })
+            : await fetch(url, { method: 'GET' });
+          if (!response.ok) throw new Error(`HTTP ${response.status}`);
+          const body = await response.json();
+          if (!body || body.ok !== true || typeof body.version !== 'string') throw new Error('invalid latest response');
+          return body;
+        }
+
         /** 从 client api 的参数个数错误里取出期望的参数个数。 */
         function arityInfo(error) {
           const match = /expected (\d+) (?:business )?argument\(s\), got (\d+)/.exec(String(error && error.message ? error.message : error));
@@ -261,6 +275,7 @@ window.__ModuleLoader__.load({
           const [installError, setInstallError] = React.useState('');
           const [updatingName, setUpdatingName] = React.useState('');
           const [updateMessage, setUpdateMessage] = React.useState('');
+          const [liveVersions, setLiveVersions] = React.useState(new Map());
 
           React.useEffect(() => {
             let alive = true;
@@ -307,6 +322,48 @@ window.__ModuleLoader__.load({
             return typeof off === 'function' ? off : undefined;
           }, [refreshInstalled]);
 
+          /**
+           * 已安装的插件，直接问 pluginManager.listVersions 有没有新版本；
+           * 不再依赖随 ltmarket 打包的静态目录版本号。
+           * 值：undefined=还没检查；null=查过且没有更新；{version, registry}=有更新。
+           */
+          const checkUpdates = React.useCallback(async (installedMap) => {
+            if (!installedMap) return;
+            const names = (catalog ? catalog.plugins : [])
+              .filter((entry) => {
+                const bundle = installedMap.get(entry.name);
+                return Boolean(bundle && bundle.installed === true);
+              })
+              .map((entry) => entry.name);
+            const next = new Map();
+            if (names.length === 0) {
+              setLiveVersions(next);
+              return;
+            }
+            let cursor = 0;
+            const worker = async () => {
+              while (cursor < names.length) {
+                const name = names[cursor];
+                cursor += 1;
+                try {
+                  const answer = await callPluginManager('listVersions', [name, {}]);
+                  if (answer.ok && answer.value && answer.value.status === 'listed') {
+                    const versions = Array.isArray(answer.value.versions) ? answer.value.versions : [];
+                    next.set(name, versions.length > 0
+                      ? { version: versions[0].version, registry: answer.value.registry || undefined }
+                      : null);
+                  }
+                } catch { /* 单个失败：不设值，退回目录快照的版本比较 */ }
+              }
+            };
+            await Promise.all(Array.from({ length: Math.min(3, names.length) }, () => worker()));
+            setLiveVersions(next);
+          }, [catalog]);
+
+          React.useEffect(() => {
+            if (installed && catalog) checkUpdates(installed);
+          }, [installed, catalog, checkUpdates]);
+
           const categoryList = React.useMemo(() => {
             if (!catalog) return [];
             const declared = (catalog.metadata && catalog.metadata.categories) || {};
@@ -348,37 +405,49 @@ window.__ModuleLoader__.load({
             return found ? found.title : id;
           };
 
-          const handleInstall = (entry) => {
+          const handleInstall = async (entry) => {
             setInstallError('');
             const latest = entry.versions && entry.versions[0];
             if (!latest) return;
             try {
-              const target = installTargetOf(entry, latest);
+              let chosen = latest;
+              if (latest.source && latest.source.type === 'npm') {
+                try {
+                  const response = await loadLatestVersion(entry.name);
+                  chosen = {
+                    ...latest,
+                    version: response.version,
+                    source: { ...latest.source, registry: response.registry },
+                  };
+                } catch { /* 查不到最新版就退回目录里的推荐版本 */ }
+              }
+              const target = installTargetOf(entry, chosen);
               props.install({
                 ...target,
                 title: localized(entry.title, activeLocale) || entry.name,
-                version: latest.version,
+                version: chosen.version,
               });
             } catch (error) {
               setInstallError(String(error && error.message ? error.message : error));
             }
           };
 
-          const handleUpdate = async (entry, latest) => {
-            if (!latest || updatingName) return;
+          const handleUpdate = async (entry, fallbackVersion) => {
+            if (!fallbackVersion || updatingName) return;
             setUpdateMessage('');
             setUpdatingName(entry.name);
             try {
-              // 先向 registry 查更新的版本（顺带拿到该用的 registry），失败就用目录里的版本
-              let targetVersion = latest.version;
-              let options = {};
+              // 先用刚才检查到的版本；再向 registry 确认一次（顺带拿到该用的 registry）
+              const known = liveVersions.get(entry.name);
+              let targetVersion = known && known.version ? known.version : fallbackVersion;
+              let options = known && known.registry ? { registry: known.registry } : {};
               try {
                 const listed = await callPluginManager('listVersions', [entry.name, {}]);
                 if (listed.ok && listed.value && listed.value.status === 'listed' && listed.value.versions.length > 0) {
                   targetVersion = listed.value.versions[0].version;
                   if (listed.value.registry) options = { registry: listed.value.registry };
                 }
-              } catch { /* 版本列表读不到时退回目录里的 latest */ }
+              } catch { /* 版本列表读不到时用刚才检查到的版本 */ }
               const answer = await callPluginManager('updateBundle', [entry.name, targetVersion, options]);
               if (!answer.ok) throw new Error(answer.error && answer.error.message ? answer.error.message : 'updateBundle failed');
               await refreshInstalled();
@@ -406,7 +475,7 @@ window.__ModuleLoader__.load({
               ),
               h('button', {
                 type: 'button', className: 'dshs-btn', disabled: loading,
-                onClick: () => setReloadToken((value) => value + 1),
+                onClick: () => { setReloadToken((value) => value + 1); refreshInstalled(); },
               }, loading ? t('refreshing') : t('refresh')),
             ),
 
@@ -470,8 +539,15 @@ window.__ModuleLoader__.load({
                 const latest = entry.versions && entry.versions[0];
                 const bundle = installed ? installed.get(entry.name) : undefined;
                 const isInstalled = Boolean(bundle && bundle.installed === true);
-                const updateAvailable = isInstalled && latest && bundle && bundle.version
-                  && compareVersions(latest.version, bundle.version) > 0;
+                const live = liveVersions.get(entry.name);
+                let updateVersion = null;
+                if (isInstalled && bundle && bundle.version) {
+                  if (live) updateVersion = live.version;
+                  else if (live === undefined && latest && compareVersions(latest.version, bundle.version) > 0) {
+                    updateVersion = latest.version; // 检查还没回来/失败时退回目录快照
+                  }
+                }
+                const updateAvailable = Boolean(updateVersion);
                 const displayTitle = localized(entry.title, activeLocale) || entry.name;
                 const description = localized(entry.description, activeLocale);
                 const author = entry.author || '';
@@ -501,8 +577,8 @@ window.__ModuleLoader__.load({
                           updateAvailable ? h('button', {
                             type: 'button', className: 'dshs-btn dshs-btn-primary',
                             disabled: updatingName === entry.name,
-                            onClick: () => handleUpdate(entry, latest),
-                          }, updatingName === entry.name ? t('updating') : t('updateTo', { version: latest.version })) : null,
+                            onClick: () => handleUpdate(entry, updateVersion),
+                          }, updatingName === entry.name ? t('updating') : t('updateTo', { version: updateVersion })) : null,
                           h('button', {
                             type: 'button', className: 'dshs-btn dshs-btn-outline',
                             onClick: () => props.openPackage(entry.name),

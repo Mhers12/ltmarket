@@ -29,13 +29,14 @@
   - 已安装状态来自 `remote.pluginManager.listBundles({})`，并订阅 `plugin-manager/changed` 自动刷新；读取失败时会显示原因并可重试。
 - **搜索 / 分类 / 排序**：按名称、描述、作者搜索；按分类筛选；排序（推荐=下载热度、名称、最新发布）。
 - **安装**：点「安装」→ 调 `plugins.tab` 的 owner prop `install({ spec, title, version })` → 打开 DSH 自带的安装确认/进度对话框（与「发现」页同一条链路）。
-- **更新**：已安装的插件若目录里的版本更新（`compareVersions(latest, installed) > 0`），卡片上会出现「**更新到 vX**」按钮 → 先 `pluginManager.listVersions` 确认版本和 registry → 再 `pluginManager.updateBundle(name, version, { registry })`，成功后刷新已安装状态。ltmarket 自己也在目录里，同样能升级。
+- **更新**：对已安装的插件直接调 `pluginManager.listVersions(name)` 向 registry 查有没有新版本（**不依赖目录里写的版本号**）；有新版本就显示「**更新到 vX**」按钮 → 再 `pluginManager.updateBundle(name, version, { registry })`，成功后刷新已安装状态。ltmarket 自己也在目录里，同样能升级。
+- **目录只作推荐**：点「安装」时，npm 来源的条目先经 Host 的 `/api/ltmarket/latest` 向 npm registry 查真正的最新版本（npmjs → npmmirror 兜底），并用它来安装；查不到才退回目录快照里的版本。**发布插件新版本后不用再跟着发 ltmarket**。
 
 ## 架构
 
 | 层 | 文件 | 作用 |
 |---|---|---|
-| Host | [index.js](./index.js) | `connection.fetch.register('/api/ltmarket/catalog')` 提供目录 JSON |
+| Host | [index.js](./index.js) | `/api/ltmarket/catalog` 提供目录 JSON；`/api/ltmarket/latest?name=…` 向 npm 查最新版本（按目录包名白名单校验） |
 | Client | [client.js](./client.js) | 注册 `plugins.tab`（id `ltmarket`，order 30），渲染商店 UI |
 | 数据 | [catalog.json](./catalog.json) | 目录（DSH market index format 1 + 少量扩展） |
 | 自写插件 | npm `@tmhers/dsh-*` | `@tmhers/dsh-browser-agent`、`@tmhers/dsh-yunxiao`、`@tmhers/dsh-gold-ticker` |
@@ -77,6 +78,6 @@
 
 ## 已知限制
 
-- 目录是固定快照，不联网更新；刷新按钮只是重新读取本地目录。
+- 目录的推荐/介绍信息是固定快照，不联网刷新；版本号只作兜底——更新检测和安装都走 registry 的真实最新版。
 - 没有详情页、截图、收藏、可点选的版本列表、AI 搜索。
 - 安装/冲突/卸载都交给 DSH 自己的插件管理；卸载请到「已安装」页。
