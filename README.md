@@ -4,12 +4,18 @@
 
 ## 安装
 
-- 应用内：**插件 → 添加插件** → 输入 `github:Mhers12/ltmarket` → **安装** → **立即启用**。
+- 应用内：**插件 → 添加插件** → 输入 `ltmarket` → **安装** → **立即启用**。
 - 命令行（把 profile 换成你要安装的 profile，例如 `desktop`）：
 
   ```sh
-  dsh plugin --profile desktop add github:Mhers12/ltmarket
+  dsh plugin --profile desktop add ltmarket
   ```
+
+也可以从 GitHub 安装（GitHub 可达时）：
+
+```sh
+dsh plugin --profile desktop add github:Mhers12/ltmarket
+```
 
 安装后在左侧边栏打开 **插件**，顶部就有 **ltmarket** 标签页。
 
